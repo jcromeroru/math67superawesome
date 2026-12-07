@@ -78,19 +78,24 @@ main{display:grid;align-items:start;grid-template-columns:minmax(0,1.7fr) minmax
   <section class="card" id="qcard" aria-live="polite">
     <div class="topic" id="topic"></div>
     <div class="q" id="q"></div>
-    <form class="row" id="f">
+    <div class="row" id="f">
       <label for="ans" class="sr" style="position:absolute;left:-9999px">Your answer</label>
       <input id="ans" autocomplete="off" inputmode="text" placeholder="Answer">
-      <button class="btn" type="submit">Check</button>
+      <button class="btn" type="button" id="check">Check</button>
       <button class="btn alt" type="button" id="next">New exercise</button>
-    </form>
+    </div>
     <div class="hint" id="hint"></div>
     <div class="fb" id="fb"></div>
   </section>
 
 <style>
 aside .card{box-shadow:6px 6px 0 var(--hl)}
-.score{display:flex;align-items:baseline;gap:10px}
+.score{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.mascot{flex:none;filter:drop-shadow(0 3px 0 rgba(24,33,58,.25))}
+@keyframes hop{0%{transform:translateY(0) rotate(0)}30%{transform:translateY(-14px) rotate(-10deg)}60%{transform:translateY(0) rotate(8deg)}100%{transform:rotate(0)}}
+.mascot.hop{animation:hop .6s ease}
+@keyframes sway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+.mascot{animation:sway 3s ease-in-out infinite;transform-origin:50% 60%}
 .score .big{font-size:56px;font-weight:700;color:var(--blue);line-height:1}
 .bars{display:grid;gap:10px;margin:16px 0}
 .bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;font-size:15px}
@@ -102,7 +107,15 @@ aside .card{box-shadow:6px 6px 0 var(--hl)}
 </style>
   <aside>
     <div class="card">
-      <div class="score"><span class="big" id="stars">0</span><span>stars · <b id="tries">0</b> tries</span></div>
+      <div class="score"><svg class="mascot" id="mascot" viewBox="0 0 100 100" width="108" height="108" aria-hidden="true">
+<path d="M50.0,8.0 L62.9,36.2 L93.7,39.8 L70.9,60.8 L77.0,91.2 L50.0,76.0 L23.0,91.2 L29.1,60.8 L6.3,39.8 L37.1,36.2 Z" fill="#ffd23f" stroke="#e8a400" stroke-width="7" stroke-linejoin="round"/>
+<path d="M50.0,8.0 L62.9,36.2 L93.7,39.8 L70.9,60.8 L77.0,91.2 L50.0,76.0 L23.0,91.2 L29.1,60.8 L6.3,39.8 L37.1,36.2 Z" fill="#ffd23f" stroke="none" transform="translate(50 54) scale(.86) translate(-50 -54)"/>
+<ellipse cx="38" cy="56" rx="6.5" ry="8.5" fill="#2a2140"/><ellipse cx="62" cy="56" rx="6.5" ry="8.5" fill="#2a2140"/>
+<circle cx="40.3" cy="52.6" r="2.6" fill="#fff"/><circle cx="64.3" cy="52.6" r="2.6" fill="#fff"/>
+<circle cx="36.5" cy="60" r="1.2" fill="#fff"/><circle cx="60.5" cy="60" r="1.2" fill="#fff"/>
+<ellipse cx="29" cy="67" rx="5.5" ry="3.4" fill="#ff8fa3" opacity=".75"/><ellipse cx="71" cy="67" rx="5.5" ry="3.4" fill="#ff8fa3" opacity=".75"/>
+<path d="M42 68 Q50 77 58 68" fill="none" stroke="#2a2140" stroke-width="3.2" stroke-linecap="round"/>
+</svg><span class="big" id="stars">0</span><span>stars · <b id="tries">0</b> tries</span></div>
       <div class="streak" id="streak"></div>
       <div class="bars" id="bars"></div>
       <div class="tip" id="tip"></div>
@@ -156,7 +169,7 @@ function play(kind){if(!sound)return;try{ac=ac||new (window.AudioContext||window
  else if(kind==='bad'){tone(220,0,.18,'sawtooth',.08);tone(185,.15,.3,'sawtooth',.08)}
  else if(kind==='tap'){tone(880,0,.06,'sine',.08)}}catch(e){}}
 function flyStar(){if(reduce)return;const from=$('fb').getBoundingClientRect(),to=$('stars').getBoundingClientRect();const el=document.createElement('div');el.className='fly';el.textContent='★';el.style.left=from.left+'px';el.style.top=from.top+'px';document.body.appendChild(el);
- requestAnimationFrame(()=>{el.style.transform=`translate(${to.left-from.left}px,${to.top-from.top}px) scale(.6)`;el.style.opacity='.2'});setTimeout(()=>{el.remove();$('stars').classList.remove('bump');void $('stars').offsetWidth;$('stars').classList.add('bump')},760)}
+ requestAnimationFrame(()=>{el.style.transform=`translate(${to.left-from.left}px,${to.top-from.top}px) scale(.6)`;el.style.opacity='.2'});setTimeout(()=>{el.remove();$('stars').classList.remove('bump');void $('stars').offsetWidth;$('stars').classList.add('bump');const m=$('mascot');m.classList.remove('hop');void m.getBoundingClientRect();m.classList.add('hop')},760)}
 function confetti(n){if(reduce)return;const r=$('q').getBoundingClientRect();const cols=['#ffd23f','#1f4fd1','#d2352b','#178a4c','#ff8fb1'];
  for(let i=0;i<n;i++){const c=document.createElement('i');c.className='conf';c.style.left=(r.left+r.width*Math.random())+'px';c.style.top=(r.top+20)+'px';c.style.background=cols[i%cols.length];
   c.style.setProperty('--dx',(Math.random()*240-120)+'px');c.style.setProperty('--dy',(80+Math.random()*220)+'px');c.style.setProperty('--r',(Math.random()*720-360)+'deg');document.body.appendChild(c);setTimeout(()=>c.remove(),1200)}}
@@ -182,7 +195,7 @@ function parse(v){v=v.trim().replace(/[−–]/g,'-').replace(/\s/g,'');if(!v)re
  const m=v.match(/^(-?\d+)\/(-?\d+)$/);if(m){const d=+m[2];if(d===0)return null;return[+m[1],d]}
  if(/^-?\d+$/.test(v))return[+v,1];return null}
 function show(a){if(Array.isArray(a)){const g=gcd(a[0],a[1]);const n=a[0]/g,d=a[1]/g;return d===1?fmt(n):`${fmt(n)}/${d}`}return fmt(a)}
-$('f').addEventListener('submit',e=>{e.preventDefault();if(!item)return;
+function check(){if(!item)return;
  const v=parse($('ans').value);const fb=$('fb');
  if(!v){fb.className='fb bad';fb.innerHTML='Type a number (or a fraction like 3/4).';return}
  st[cur].n++;
@@ -190,7 +203,9 @@ $('f').addEventListener('submit',e=>{e.preventDefault();if(!item)return;
  if(Array.isArray(item.a)){right=v[0]*item.a[1]===item.a[0]*v[1];simp=gcd(v[0],v[1])===1}else right=v[1]===1&&v[0]===item.a;
  if(right){st[cur].ok++;streak++;const big=streak>0&&streak%5===0;play(big?'big':'ok');flyStar();confetti(big?60:18);$('qcard').classList.remove('win');void $('qcard').offsetWidth;$('qcard').classList.add('win');setStreak();fb.className='fb ok pop';fb.innerHTML='Correct! ★'+(simp?'':'<small>Right, but simplify it: '+show(item.a)+'</small>');setTimeout(newItem,simp?1100:2600)}
  else{streak=0;setStreak();play('bad');if(!reduce){$('f').classList.remove('shake');void $('f').offsetWidth;$('f').classList.add('shake')}fb.className='fb bad';fb.innerHTML='Not yet. Check your work and try again.<small>Want to see the answer? Press “New exercise” to move on.</small>'}
- save();board()});
+ save();board()}
+$('check').addEventListener('click',check);
+$('ans').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();check()}});
 $('next').addEventListener('click',()=>{if(item){$('fb').className='fb';$('fb').innerHTML=`The answer was <b>${show(item.a)}</b>.`;setTimeout(newItem,1600)}});
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){play('tap');pick(b.dataset.k)}});
 board();pick(cur);
