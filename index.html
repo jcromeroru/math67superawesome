@@ -22,6 +22,20 @@ h1,h2,.big{font-family:Fredoka,Nunito,sans-serif}
 </head>
 <body>
 <style>
+.snd{font:700 15px Nunito,sans-serif;min-height:44px;padding:8px 14px;border-radius:999px;border:2px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-10px)}40%{transform:translateX(9px)}60%{transform:translateX(-6px)}80%{transform:translateX(4px)}}
+.shake{animation:shake .45s ease}
+@keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.35)}100%{transform:scale(1)}}
+.bump{animation:bump .45s ease;display:inline-block}
+.fly{position:fixed;z-index:20;font-size:34px;pointer-events:none;transition:transform .75s cubic-bezier(.5,-.3,.6,1),opacity .75s;color:#f5b800;text-shadow:0 2px 0 #18213a}
+.conf{position:fixed;z-index:19;width:10px;height:14px;border-radius:2px;pointer-events:none;animation:fall 1.1s ease-out forwards}
+@keyframes fall{to{transform:translate(var(--dx),var(--dy)) rotate(var(--r));opacity:0}}
+.streak{font:700 15px Nunito,sans-serif;color:var(--soft);margin-top:4px;min-height:22px}
+.streak b{color:var(--bad)}
+@keyframes glow{0%,100%{box-shadow:6px 6px 0 var(--blue)}50%{box-shadow:6px 6px 0 var(--hl),0 0 0 6px color-mix(in srgb,var(--hl) 45%,transparent)}}
+.card.win{animation:glow .7s ease}
+</style>
+<style>
 header{padding:22px max(4vw,16px) 8px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;max-width:1240px;margin:auto}
 h1{margin:0;font-size:clamp(30px,4.5vw,46px);line-height:1.05;color:var(--blue)}
 h1 span{background:linear-gradient(transparent 58%,var(--hl) 58%);color:var(--ink);padding:0 4px}
@@ -36,6 +50,7 @@ header p{margin:6px 0 0;color:var(--soft);max-width:60ch}
     <h1>Math <span>practice</span></h1>
     <p>Choose a topic, solve it in your notebook and type the answer. Every correct answer earns a star.</p>
   </div>
+  <button class="snd" id="snd" type="button" aria-pressed="true">🔊 Sound on</button>
 </header>
 <nav class="tabs" id="tabs" aria-label="Topics"></nav>
 
@@ -60,7 +75,7 @@ main{display:grid;align-items:start;grid-template-columns:minmax(0,1.7fr) minmax
 .pop{animation:pop .35s ease}
 </style>
 <main>
-  <section class="card" aria-live="polite">
+  <section class="card" id="qcard" aria-live="polite">
     <div class="topic" id="topic"></div>
     <div class="q" id="q"></div>
     <form class="row" id="f">
@@ -88,6 +103,7 @@ aside .card{box-shadow:6px 6px 0 var(--hl)}
   <aside>
     <div class="card">
       <div class="score"><span class="big" id="stars">0</span><span>stars · <b id="tries">0</b> tries</span></div>
+      <div class="streak" id="streak"></div>
       <div class="bars" id="bars"></div>
       <div class="tip" id="tip"></div>
       <p class="hint">At the end of the class, copy your stars for each topic into your notebook so the teacher can sign it.</p>
@@ -124,11 +140,30 @@ const T={
   gen(){const a=R(1,9),b=R(2,9),c=R(1,9),d=R(2,9);const div=Math.random()<.5;
    const n=div?a*d:a*c,m=div?b*c:b*d;return{q:`${fr(a,b)} ${div?'÷':'×'} ${fr(c,d)}`,a:[n,m]}}},
 };
+
 const keys=Object.keys(T);
 let cur=keys[0],item=null;
 const st={};try{Object.assign(st,JSON.parse(localStorage.getItem('p5')||'{}'))}catch(e){}
 keys.forEach(k=>st[k]=st[k]||{ok:0,n:0});
 const $=id=>document.getElementById(id);
+let sound=true,ac=null,streak=0;
+try{sound=localStorage.getItem('p5snd')!=='0'}catch(e){}
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function tone(f,t0,d,type,vol){const o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,ac.currentTime+t0);g.gain.setValueAtTime(0.0001,ac.currentTime+t0);g.gain.exponentialRampToValueAtTime(vol||.18,ac.currentTime+t0+.02);g.gain.exponentialRampToValueAtTime(0.0001,ac.currentTime+t0+d);o.connect(g).connect(ac.destination);o.start(ac.currentTime+t0);o.stop(ac.currentTime+t0+d+.05)}
+function play(kind){if(!sound)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();
+ if(kind==='ok'){tone(523,0,.15,'triangle');tone(659,.1,.15,'triangle');tone(784,.2,.28,'triangle')}
+ else if(kind==='big'){[523,659,784,1047,1319].forEach((f,i)=>tone(f,i*.09,.25,'triangle',.16))}
+ else if(kind==='bad'){tone(220,0,.18,'sawtooth',.08);tone(185,.15,.3,'sawtooth',.08)}
+ else if(kind==='tap'){tone(880,0,.06,'sine',.08)}}catch(e){}}
+function flyStar(){if(reduce)return;const from=$('fb').getBoundingClientRect(),to=$('stars').getBoundingClientRect();const el=document.createElement('div');el.className='fly';el.textContent='★';el.style.left=from.left+'px';el.style.top=from.top+'px';document.body.appendChild(el);
+ requestAnimationFrame(()=>{el.style.transform=`translate(${to.left-from.left}px,${to.top-from.top}px) scale(.6)`;el.style.opacity='.2'});setTimeout(()=>{el.remove();$('stars').classList.remove('bump');void $('stars').offsetWidth;$('stars').classList.add('bump')},760)}
+function confetti(n){if(reduce)return;const r=$('q').getBoundingClientRect();const cols=['#ffd23f','#1f4fd1','#d2352b','#178a4c','#ff8fb1'];
+ for(let i=0;i<n;i++){const c=document.createElement('i');c.className='conf';c.style.left=(r.left+r.width*Math.random())+'px';c.style.top=(r.top+20)+'px';c.style.background=cols[i%cols.length];
+  c.style.setProperty('--dx',(Math.random()*240-120)+'px');c.style.setProperty('--dy',(80+Math.random()*220)+'px');c.style.setProperty('--r',(Math.random()*720-360)+'deg');document.body.appendChild(c);setTimeout(()=>c.remove(),1200)}}
+function setStreak(){$('streak').innerHTML=streak>=2?`🔥 Streak: <b>${streak}</b> in a row`:''}
+function sndBtn(){$('snd').textContent=sound?'🔊 Sound on':'🔇 Sound off';$('snd').setAttribute('aria-pressed',sound)}
+$('snd').addEventListener('click',()=>{sound=!sound;try{localStorage.setItem('p5snd',sound?'1':'0')}catch(e){}sndBtn();play('tap')});sndBtn();
+
 $('tabs').innerHTML=keys.map(k=>`<button type="button" data-k="${k}">${T[k].name}</button>`).join('');
 function save(){try{localStorage.setItem('p5',JSON.stringify(st))}catch(e){}}
 function board(){
@@ -153,11 +188,11 @@ $('f').addEventListener('submit',e=>{e.preventDefault();if(!item)return;
  st[cur].n++;
  let right,simp=true;
  if(Array.isArray(item.a)){right=v[0]*item.a[1]===item.a[0]*v[1];simp=gcd(v[0],v[1])===1}else right=v[1]===1&&v[0]===item.a;
- if(right){st[cur].ok++;fb.className='fb ok pop';fb.innerHTML='Correct! ★'+(simp?'':'<small>Right, but simplify it: '+show(item.a)+'</small>');setTimeout(newItem,simp?1100:2600)}
- else{fb.className='fb bad';fb.innerHTML='Not yet. Check your work and try again.<small>Want to see the answer? Press “New exercise” to move on.</small>'}
+ if(right){st[cur].ok++;streak++;const big=streak>0&&streak%5===0;play(big?'big':'ok');flyStar();confetti(big?60:18);$('qcard').classList.remove('win');void $('qcard').offsetWidth;$('qcard').classList.add('win');setStreak();fb.className='fb ok pop';fb.innerHTML='Correct! ★'+(simp?'':'<small>Right, but simplify it: '+show(item.a)+'</small>');setTimeout(newItem,simp?1100:2600)}
+ else{streak=0;setStreak();play('bad');if(!reduce){$('f').classList.remove('shake');void $('f').offsetWidth;$('f').classList.add('shake')}fb.className='fb bad';fb.innerHTML='Not yet. Check your work and try again.<small>Want to see the answer? Press “New exercise” to move on.</small>'}
  save();board()});
 $('next').addEventListener('click',()=>{if(item){$('fb').className='fb';$('fb').innerHTML=`The answer was <b>${show(item.a)}</b>.`;setTimeout(newItem,1600)}});
-$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)pick(b.dataset.k)});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){play('tap');pick(b.dataset.k)}});
 board();pick(cur);
 }
 </script>
